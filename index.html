@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#121022" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; connect-src 'self' https:; font-src 'self'; img-src 'self' data: blob: https:; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; form-action 'self'; media-src 'none'; worker-src 'self' blob:; upgrade-insecure-requests" />
+    <title>Waifu-Graph</title>
+    <link rel="stylesheet" href="src/css/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Waifu-Graph controls">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">✦</div>
+          <div>
+            <h1>Waifu-Graph</h1>
+            <p>Map the characters you adore</p>
+          </div>
+        </div>
+
+        <button id="add-character" class="button button-primary button-add">
+          <span aria-hidden="true">+</span> Add character
+        </button>
+
+        <details class="sidebar-section" open>
+          <summary class="section-heading"><span id="filters-heading">Filters</span></summary>
+          <div class="sidebar-section-content" role="group" aria-labelledby="filters-heading">
+            <div class="section-actions"><button id="clear-filters" class="text-button">Reset filters</button></div>
+            <label class="control-label" for="edge-strength">Connection strength <output id="edge-strength-value">1+</output></label>
+            <input id="edge-strength" type="range" min="1" max="7" value="1" />
+
+            <label class="control-label" for="cluster-similarity">Minimum similarity for clustering <output id="cluster-similarity-value">3 shared</output></label>
+            <input id="cluster-similarity" type="range" min="2" max="7" value="3" />
+
+            <label class="control-label" for="top-n">Characters shown <output id="top-n-value">All</output></label>
+            <input id="top-n" type="range" min="0" max="0" value="0" />
+
+            <label class="control-label" for="trait-filter">Common characteristic</label>
+            <div class="input-with-icon">
+              <span aria-hidden="true">⌕</span>
+              <input id="trait-filter" type="search" maxlength="200" placeholder="e.g. white hair, mage" autocomplete="off" />
+            </div>
+
+            <label class="check-control"><input id="favorites-only" type="checkbox" /><span>Favorites only</span></label>
+
+            <details class="advanced-options">
+              <summary>Advanced options</summary>
+              <div class="advanced-controls">
+                <label class="control-label" for="node-cluster-repulsion">Node/Cluster repulsion strength <output id="node-cluster-repulsion-value">100%</output></label>
+                <input id="node-cluster-repulsion" type="range" min="50" max="240" step="10" value="100" />
+
+                <label class="control-label" for="edge-approximation">Edge approximation strength <output id="edge-approximation-value">100%</output></label>
+                <input id="edge-approximation" type="range" min="40" max="220" step="10" value="100" />
+              </div>
+            </details>
+          </div>
+        </details>
+
+        <details class="sidebar-section">
+          <summary class="section-heading"><span id="data-heading">Data</span></summary>
+          <div class="sidebar-section-content" role="group" aria-labelledby="data-heading">
+            <div class="data-grid">
+              <button id="import-data" class="button button-secondary">Import JSON</button>
+              <button id="export-data" class="button button-secondary">Export JSON</button>
+              <input id="import-file" type="file" accept="application/json,.json" hidden />
+            </div>
+            <button id="toggle-hidden" class="button button-quiet">Show hidden characters</button>
+            <button id="only-hidden" class="button button-quiet">Show only hidden characters</button>
+            <button id="export-figure" class="button button-quiet">Save graph image</button>
+          </div>
+        </details>
+
+        <details class="sidebar-section preferences">
+          <summary class="section-heading"><span id="preferences-heading">Preferences</span></summary>
+          <div class="sidebar-section-content" role="group" aria-labelledby="preferences-heading">
+            <label class="check-control"><input id="auto-layout" type="checkbox" checked /><span>Keep auto-layout active</span></label>
+            <div class="preference-provider">
+              <label class="check-control"><input id="third-party-data" type="checkbox" /><span>Allow third-party character data</span></label>
+              <label class="preference-field" for="data-provider">Data provider<select id="data-provider" aria-describedby="third-party-data-note"></select></label>
+              <label id="custom-provider-group" class="preference-field" for="custom-provider-url" hidden>Custom HTTPS endpoint<input id="custom-provider-url" type="url" maxlength="2048" inputmode="url" autocomplete="off" placeholder="https://example.com/characters" /></label>
+              <p id="third-party-data-note" class="preference-note">Disabled by default. Enable only after accepting the selected provider's terms and privacy practices. Do not place secrets in a custom URL.</p>
+            </div>
+            <button id="reset-graph" class="text-button danger-action">Reset graph</button>
+          </div>
+        </details>
+
+        <footer class="sidebar-footer">
+          <div class="sidebar-footer-status"><span id="save-state">Saved locally</span><span aria-hidden="true">•</span><span id="character-count">0 characters</span></div>
+          <nav class="sidebar-footer-links" aria-label="Project information"><a href="PRIVACY.md" target="_blank" rel="noopener">Privacy</a><a href="NOTICE.md" target="_blank" rel="noopener">Notices</a><a href="LICENSE" target="_blank" rel="noopener">License</a></nav>
+        </footer>
+      </aside>
+
+      <main id="graph-shell" class="graph-shell">
+        <canvas id="graph-canvas" aria-label="Interactive character similarity graph"></canvas>
+        <div class="graph-vignette"></div>
+        <div class="graph-topbar">
+          <div class="graph-help"><kbd>Scroll</kbd> zoom <span>·</span> <kbd>Drag</kbd> pan or move nodes</div>
+          <div class="graph-actions">
+            <button id="recenter-graph" class="round-button" title="Recenter graph" aria-label="Recenter graph">◎</button>
+          </div>
+        </div>
+        <div id="graph-empty" class="graph-empty" hidden>
+          <div class="empty-orb">✦</div>
+          <h2>Your constellation starts here</h2>
+          <p>Add characters and Waifu-Graph will reveal the affinities between them.</p>
+          <button id="empty-add-character" class="button button-primary">Add your first character</button>
+        </div>
+
+        <aside id="inspector" class="inspector" aria-live="polite">
+          <div class="inspector-placeholder">
+            <span class="placeholder-star">✦</span>
+            <strong>Explore your graph</strong>
+            <p>Select a node or connection to see what brings them together.</p>
+          </div>
+        </aside>
+        <div id="context-menu" class="context-menu" hidden>
+          <button data-context-action="edit">Edit character</button>
+          <button id="context-toggle-hidden" data-context-action="toggle-hidden">Hide character</button>
+          <button data-context-action="remove" class="danger">Remove character</button>
+        </div>
+      </main>
+    </div>
+
+    <dialog id="character-dialog" class="character-dialog">
+      <form id="character-form" method="dialog">
+        <header id="dialog-drag-handle" class="dialog-header">
+          <div><p class="eyebrow">Character profile</p><h2 id="dialog-title">Add a character</h2></div>
+          <div class="dialog-header-actions">
+            <button type="button" id="minimize-dialog" class="icon-button" aria-label="Minimize form" title="Minimize form">−</button>
+            <button type="button" id="close-dialog" class="icon-button" aria-label="Close form" title="Close form">×</button>
+          </div>
+        </header>
+        <div class="dialog-body">
+          <section class="form-section search-section">
+            <label for="character-name"><span class="field-label">Name <span class="required">*</span></span></label>
+            <input id="character-name" name="name" type="text" required maxlength="200" placeholder="Enter a character name manually" autocomplete="off" />
+            <div id="api-results" class="api-results" hidden></div>
+            <p id="api-suggestion-hint" class="field-hint">Third-party suggestions are disabled. You can always fill out a character manually.</p>
+          </section>
+
+          <div class="form-grid form-grid-primary">
+            <label><span class="field-label">Source <span class="required">*</span></span><input name="source" required maxlength="200" placeholder="Anime, game, series, or original" /></label>
+            <label>Comment<textarea name="comment" rows="2" maxlength="4000" placeholder="A note about why you like them"></textarea></label>
+          </div>
+
+          <section class="form-section">
+            <div class="form-section-heading"><h3>Appearance</h3><p>Use the fields you know - all are optional.</p></div>
+            <div class="form-grid">
+              <label>Hair color<select name="hair_color" data-appearance-select><option value="">Unspecified</option><option>black</option><option>white</option><option>blue</option><option>green</option><option>red</option><option>purple</option><option>yellow</option><option>orange</option><option>gray</option><option>brown</option><option>pink</option><option value="other">Other…</option></select><input name="hair_color_other" data-other-for="hair_color" maxlength="200" placeholder="Describe hair color" hidden /></label>
+              <label>Hairstyle<input name="hairstyle" maxlength="200" placeholder="e.g. ponytail" /></label>
+              <label>Eye color<select name="eye_color" data-appearance-select><option value="">Unspecified</option><option>black</option><option>blue</option><option>green</option><option>red</option><option>purple</option><option>yellow</option><option>orange</option><option>gray</option><option>brown</option><option>pink</option><option value="other">Other…</option></select><input name="eye_color_other" data-other-for="eye_color" maxlength="200" placeholder="Describe eye color" hidden /></label>
+              <label>Ear type<select name="ear_type" data-appearance-select><option value="">Unspecified</option><option>human ears</option><option>elf ears</option><option>fox ears</option><option>wolf ears</option><option>cat ears</option><option>dog ears</option><option value="other">Other…</option></select><input name="ear_type_other" data-other-for="ear_type" maxlength="200" placeholder="Describe ear type" hidden /></label>
+              <label>Clothes color<select name="clothes_color" data-appearance-select><option value="">Unspecified</option><option>black</option><option>white</option><option>blue</option><option>green</option><option>red</option><option>purple</option><option>yellow</option><option>orange</option><option>gray</option><option value="other">Other…</option></select><input name="clothes_color_other" data-other-for="clothes_color" maxlength="200" placeholder="Describe clothes color" hidden /></label>
+              <label>Race<select name="race" data-appearance-select><option value="">Unspecified</option><option>human</option><option>elf</option><option>dwarf</option><option>demon</option><option>animal</option><option>humanoid</option><option>robot/android</option><option value="other">Other…</option></select><input name="race_other" data-other-for="race" maxlength="200" placeholder="Describe race" hidden /></label>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="form-section-heading"><h3>Personality & story</h3></div>
+            <div class="form-grid">
+              <label>Personality<input name="personality" maxlength="200" placeholder="e.g. kuudere" /></label>
+              <label>Class / profession<input name="class" maxlength="200" placeholder="e.g. mage" /></label>
+              <label>Height<select name="height"><option value="">Unspecified</option><option>under 1m</option><option>101-110cm</option><option>111-120cm</option><option>121-130cm</option><option>131-140cm</option><option>141-150cm</option><option>151-160cm</option><option>161-170cm</option><option>171-180cm</option><option>over 180cm</option></select></label>
+              <label>Birthday<input name="birthday" maxlength="5" placeholder="MM/DD" pattern="(0[1-9]|1[0-2])/[0-3][0-9]" /></label>
+              <label>Blood type<select name="blood_type"><option value="">Unspecified</option><option>A</option><option>B</option><option>AB</option><option>O</option></select></label>
+              <label>Voice actor<input name="voice_actor" maxlength="200" placeholder="Japanese VA or other" /></label>
+              <label>Other traits<input name="other" maxlength="200" placeholder="e.g. magical girl" /></label>
+              <label>Portrait URL<input name="image" type="url" maxlength="2048" placeholder="https://..." /></label>
+            </div>
+          </section>
+          <label class="check-control favorite-control"><input name="favorite" type="checkbox" /><span><strong>Favorite character</strong><small>Give this node its golden shine.</small></span></label>
+        </div>
+        <footer class="dialog-footer">
+          <button type="button" id="cancel-dialog" class="button button-secondary">Cancel</button>
+          <button type="submit" class="button button-primary">Save character</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog id="provider-terms-dialog" class="responsibility-dialog provider-terms-dialog" aria-labelledby="provider-terms-title" aria-describedby="provider-terms-description">
+      <form method="dialog">
+        <div class="responsibility-dialog-body">
+          <p class="eyebrow">Third-party provider</p>
+          <h2 id="provider-terms-title">Confirm provider terms and permissions</h2>
+          <p id="provider-terms-description">Waifu-Graph is independent from <strong id="provider-terms-name">the selected provider</strong> and cannot accept its terms or grant permission on its behalf.</p>
+          <ul class="provider-terms-points">
+            <li>You have already reviewed and accepted this provider's current terms and privacy practices.</li>
+            <li>You have obtained any permission or other lawful basis needed to use names, portraits, and returned data.</li>
+            <li>You understand that this declaration is yours; it is not authorization from Waifu-Graph, its author, or the provider.</li>
+          </ul>
+          <a id="provider-terms-link" class="provider-terms-link" href="#" target="_blank" rel="noopener">Review the provider's terms of use</a>
+          <p id="provider-terms-custom-note" class="provider-terms-custom-note" hidden>Waifu-Graph does not know the terms of a custom endpoint. Review them directly with its operator before continuing.</p>
+          <label class="agreement-confirmation"><input id="provider-terms-confirmation" type="checkbox" /><span>I confirm that I have agreed to the provider's terms and have the permissions I need.</span></label>
+        </div>
+        <footer class="responsibility-dialog-actions">
+          <button value="cancel" class="button button-secondary">Cancel</button>
+          <button id="confirm-provider-terms" value="agree" class="button button-primary" disabled>Enable provider</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog id="image-export-dialog" class="responsibility-dialog" aria-labelledby="image-export-title" aria-describedby="image-export-description">
+      <form method="dialog">
+        <div class="responsibility-dialog-body">
+          <p class="eyebrow">Before saving</p>
+          <h2 id="image-export-title">You are responsible for the exported image</h2>
+          <p id="image-export-description">The graph image may contain character names, portraits, trademarks, or other third-party material. You are responsible for confirming that you may create, use, publish, or share it. Any provider agreement recorded by Waifu-Graph is only your declaration and is not permission granted by the author or provider. The Waifu-Graph author is not responsible or liable for your export or its use.</p>
+        </div>
+        <footer class="responsibility-dialog-actions">
+          <button value="cancel" class="button button-secondary">Cancel</button>
+          <button id="confirm-image-export" value="confirm" class="button button-primary">I understand — save image</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <div id="toast-region" class="toast-region" aria-live="polite"></div>
+    <script type="module" src="src/js/app.js"></script>
+  </body>
+</html>
