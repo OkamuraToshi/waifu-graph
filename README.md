@@ -1,5 +1,9 @@
 # Waifu-Graph
 
+![Waifu-Graph graphical abstract showing a constellation-style character affinity graph](assets/waifu-graph-graphical-abstract.png)
+
+<sub>Graphical abstract generated with Codex</sub>
+
 Waifu-Graph is a local-first character affinity map for anime and game fans. Characters are nodes, shared traits create weighted edges, and overlapping similarity clusters reveal preference patterns. A new installation opens on a blank canvas.
 
 Waifu-Graph is built as static HTML, CSS, and modular JavaScript for deployment on GitHub Pages.
